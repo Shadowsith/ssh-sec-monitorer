@@ -91,6 +91,9 @@ class DockerSection:
     history: bool = True
     history_retention: int = 3600
     max_workers: int = 4
+    # Read the distribution of each container's image from its os-release
+    # file (e.g. "Alpine Linux v3.22"); one archive GET per new image.
+    base_image: bool = True
     include: list[str] = field(default_factory=list)
     exclude: list[str] = field(default_factory=list)
     ports: DockerPortSection = field(default_factory=DockerPortSection)

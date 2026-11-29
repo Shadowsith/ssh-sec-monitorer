@@ -9,6 +9,7 @@
   "config.name": "Configuration name",
   "config.nameWatermark": "empty = agent name",
   "dialog.exportTitle": "Save config.yml",
+  "docker.baseImage": "Base image (OS of the image)",
   "docker.baseUrl": "Docker API (socket proxy)",
   "docker.blockIo": "Disk I/O per container (current read / write rate)",
   "docker.blockIoTotals": "Also totals since container start",

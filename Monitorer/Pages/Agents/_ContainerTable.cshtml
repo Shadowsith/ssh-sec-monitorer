@@ -47,7 +47,12 @@
                 var collapseId = $"logs-{c.Id[..Math.Min(12, c.Id.Length)]}";
                 <tr>
                     <td class="fw-semibold">@c.Name</td>
-                    <td class="small text-truncate cell-wide" title="@c.Image"><code>@c.Image</code></td>
+                    <td class="small text-truncate cell-wide" title="@c.Image"><code>@c.Image</code>
+                        @if (c.BaseImage?.PrettyName is { } baseImage)
+                        {
+                            <div class="text-body-secondary text-truncate" title="@L["containers.baseImage"]">@baseImage</div>
+                        }
+                    </td>
                     <td><span class="badge text-bg-@stateClass">@c.StateText</span></td>
                     @if (showPorts)
                     {

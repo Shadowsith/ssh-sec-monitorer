@@ -104,6 +104,7 @@
                                 <StackPanel Orientation="Horizontal" Spacing="16">
                                     <CheckBox Content="{i18n:T docker.stats}" IsChecked="{Binding Settings.Docker.Stats}" />
                                     <CheckBox Content="{i18n:T docker.history}" IsChecked="{Binding Settings.Docker.History}" />
+                                    <CheckBox Content="{i18n:T docker.baseImage}" IsChecked="{Binding Settings.Docker.BaseImage}" />
                                 </StackPanel>
                                 <DockPanel><TextBlock Classes="label" Text="{i18n:T common.historyRetention}" /><NumericUpDown Value="{Binding Settings.Docker.HistoryRetention}" Minimum="0" Maximum="604800" Increment="300" /></DockPanel>
                                 <DockPanel><TextBlock Classes="label" Text="{i18n:T docker.include}" /><TextBox Text="{Binding DockerInclude}" Watermark="{i18n:T docker.includeWatermark}" /></DockPanel>

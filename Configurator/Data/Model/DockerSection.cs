@@ -14,6 +14,9 @@ public partial class DockerSection : ObservableObject
     [ObservableProperty] private int _historyRetention = 3600;
     [ObservableProperty] private int _maxWorkers = 4;
 
+    /// <summary>Read the distribution of each container's image (os-release).</summary>
+    [ObservableProperty] private bool _baseImage = true;
+
     public List<string> Include { get; set; } = [];
     public List<string> Exclude { get; set; } = [];
     public DockerPortSection Ports { get; set; } = new();

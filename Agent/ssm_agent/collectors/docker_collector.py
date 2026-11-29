@@ -3,12 +3,15 @@
 from __future__ import annotations
 
 import fnmatch
+import io
 import logging
 import re
+import tarfile
 import time
 from concurrent.futures import ThreadPoolExecutor
 from typing import Any
 
+from .. import os_release
 from ..config import DockerSection
 from ..history import MetricHistory
 
@@ -33,6 +36,8 @@ class DockerCollector:
         self._logs: dict[str, dict[str, Any]] = {}
         self._error: str | None = None
         self._engine: dict[str, Any] = {}
+        # image id -> {"created": ..., "base_image": ...}, read once per image
+        self._images: dict[str, dict[str, Any]] = {}
         self._error_re = re.compile(cfg.logs.error_pattern)
         self._warning_re = re.compile(cfg.logs.warning_pattern)
 
@@ -54,6 +59,7 @@ class DockerCollector:
                 for c in client.containers.list(all=True)
                 if self._include(c.name)
             ]
+            self._update_images(containers)
             now = int(time.time())
             stats: dict[str, dict[str, Any]] = {}
             running = [c for c in containers if c.status == "running"]
@@ -139,6 +145,69 @@ class DockerCollector:
             return False
         return not any(fnmatch.fnmatch(name, p) for p in self._cfg.exclude)
 
+    MAX_OS_RELEASE_BYTES = 64 * 1024
+
+    def _update_images(self, containers) -> None:
+        image_ids = set()
+        for container in containers:
+            image_id = (container.attrs or {}).get("Image")
+            if not image_id:
+                continue
+            image_ids.add(image_id)
+            if image_id not in self._images:
+                info = {"created": self._read_image_created(image_id)}
+                if self._cfg.base_image:
+                    info["base_image"] = self._read_base_image(container)
+                self._images[image_id] = info
+        self._images = {
+            k: v for k, v in self._images.items() if k in image_ids
+        }
+
+    def _read_image_created(self, image_id: str) -> str | None:
+        """Build date of the image as "YYYY-MM-DDTHH:MM:SSZ" (UTC).
+
+        Uses GET /images/{id}/json (socket proxy needs IMAGES=1).
+        """
+        try:
+            created = self._client.api.inspect_image(image_id).get("Created")
+        except Exception as exc:  # 403 without IMAGES=1, image removed, ...
+            log.debug("inspect of image %s failed: %s", image_id, exc)
+            return None
+        # Docker reports nanoseconds ("...T12:34:56.123456789Z")
+        return created[:19] + "Z" if created and len(created) >= 19 else None
+
+    def _read_base_image(self, container) -> dict[str, Any] | None:
+        """Reads the os-release file from the container filesystem.
+
+        Uses GET /containers/{id}/archive (read-only, also works for
+        stopped containers). Images without one (scratch, ...) give None.
+        """
+        for path in os_release.PATHS:
+            try:
+                stream, _ = container.get_archive(path)
+                data = b""
+                for chunk in stream:
+                    data += chunk
+                    if len(data) > self.MAX_OS_RELEASE_BYTES:
+                        raise ValueError("os-release too large")
+                with tarfile.open(fileobj=io.BytesIO(data)) as tar:
+                    member = tar.next()
+                    # a symlink (e.g. to /usr/lib/os-release) is skipped,
+                    # the next path covers its usual target
+                    if member is None or not member.isfile():
+                        continue
+                    fh = tar.extractfile(member)
+                    text = fh.read().decode("utf-8", errors="replace")
+            except Exception as exc:  # not found, tar error, ...
+                log.debug(
+                    "%s not readable in %s: %s", path, container.name, exc
+                )
+                continue
+            info = os_release.parse(text)
+            if info:
+                return info
+        return None
+
     def _read_stats(self, container) -> tuple[str, dict[str, Any] | None]:
         try:
             return container.id, container.stats(stream=False, one_shot=True)
@@ -211,6 +280,10 @@ class DockerCollector:
             "memory": None,
             "network": None,
         }
+        image = self._images.get(attrs.get("Image")) or {}
+        entry["image_created"] = image.get("created")
+        if self._cfg.base_image:
+            entry["base_image"] = image.get("base_image")
         if self._cfg.ports.enabled:
             entry["ports"] = self._published_ports(attrs)
         if stats:

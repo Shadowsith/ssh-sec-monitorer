@@ -11,7 +11,28 @@
                 <h3 class="h6 mb-0 text-truncate" title="@Model.Name">@Model.Name</h3>
                 <span class="badge text-bg-@Model.StateCssClass">@Model.StateText</span>
             </div>
-            <code class="small text-truncate d-block mb-3" title="@Model.Image">@Model.Image</code>
+            @{
+                var baseImage = Model.BaseImage?.PrettyName;
+                var imageCreated = Model.ImageCreatedUtc;
+            }
+            <code class="small text-truncate d-block @(baseImage is null && imageCreated is null ? "mb-3" : "")" title="@Model.Image">@Model.Image</code>
+            @if (baseImage is not null || imageCreated is not null)
+            {
+                <div class="small text-body-secondary text-truncate mb-3">
+                    @if (baseImage is not null)
+                    {
+                        <span title="@L["containers.baseImage"]">@baseImage</span>
+                    }
+                    @if (baseImage is not null && imageCreated is not null)
+                    {
+                        <span> · </span>
+                    }
+                    @if (imageCreated is not null)
+                    {
+                        <span title="@imageCreated.ToBerlinString(L)">@L["containers.imageCreated", imageCreated.ToBerlinString(L, "format.date")]</span>
+                    }
+                </div>
+            }
             @if (Model.IsRunning)
             {
                 <partial name="_UsageBar" model='new UsageBarDto("CPU", Model.CpuPercent, null, s.CpuWarnPercent, s.CpuCriticalPercent)' />

@@ -33,6 +33,7 @@ docker:
   history: true                     # per-container CPU / RAM history
   history_retention: 3600
   max_workers: 4                    # parallel stats requests
+  base_image: true                  # distribution of each image (os-release), e.g. "Alpine Linux v3.22"
   include: []                       # container name patterns, empty = all
   exclude: []
   ports:
