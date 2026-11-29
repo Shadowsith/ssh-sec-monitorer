@@ -9,6 +9,7 @@ import time
 from pathlib import Path
 from typing import Any
 
+from .. import os_release
 from ..config import HostSection
 from ..history import MetricHistory
 
@@ -55,6 +56,8 @@ class HostCollector:
         current: dict[str, Any] = {
             "hostname": self._read_hostname(),
             "uptime_seconds": self._read_uptime(),
+            "os": self._read_os_release(),
+            "kernel": self._read_kernel(),
         }
         if self._cfg.cpu:
             current["cpu_percent"] = self._read_cpu_percent()
@@ -100,6 +103,29 @@ class HostCollector:
     def _read_hostname(self) -> str | None:
         value = self._read("sys", "kernel", "hostname")
         return value.strip() if value else None
+
+    def _read_kernel(self) -> str | None:
+        # the container shares the host kernel, so this is the running kernel
+        value = self._read("sys", "kernel", "osrelease")
+        return value.strip() if value else None
+
+    def _read_os_release(self) -> dict[str, Any] | None:
+        for rel in os_release.PATHS:
+            path = self._rootfs / rel.lstrip("/")
+            try:
+                # an absolute symlink would resolve inside the agent container
+                if path.is_symlink():
+                    target = os.readlink(path)
+                    if os.path.isabs(target):
+                        path = self._rootfs / target.lstrip("/")
+                info = os_release.parse(
+                    path.read_text(encoding="utf-8", errors="replace")
+                )
+            except OSError:
+                continue
+            if info:
+                return info
+        return None
 
     def _read_uptime(self) -> float | None:
         value = self._read("uptime")

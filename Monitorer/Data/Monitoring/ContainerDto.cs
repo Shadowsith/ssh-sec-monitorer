@@ -6,6 +6,10 @@ public class ContainerDto
     public string Id { get; set; } = "";
     public string Name { get; set; } = "";
     public string? Image { get; set; }
+    /// <summary>Distribution of the image; null if not reported (docker.base_image: false) or no os-release (scratch, ...).</summary>
+    public OsReleaseDto? BaseImage { get; set; }
+    /// <summary>Build date of the image (UTC, "2025-10-07T08:15:42Z"); null if the proxy does not allow image inspect.</summary>
+    public string? ImageCreated { get; set; }
     public string? State { get; set; }
     public string? Health { get; set; }
     public int? ExitCode { get; set; }
@@ -35,4 +39,10 @@ public class ContainerDto
         DateTime.TryParse(StartedAt, System.Globalization.CultureInfo.InvariantCulture,
             System.Globalization.DateTimeStyles.AdjustToUniversal | System.Globalization.DateTimeStyles.AssumeUniversal, out var t)
         && t.Year > 1 ? t : null;
+
+    /// <summary>Image build date; reproducible builds (distroless, ko, nix) report the Unix epoch – hidden as unknown.</summary>
+    public DateTime? ImageCreatedUtc =>
+        DateTime.TryParse(ImageCreated, System.Globalization.CultureInfo.InvariantCulture,
+            System.Globalization.DateTimeStyles.AdjustToUniversal | System.Globalization.DateTimeStyles.AssumeUniversal, out var t)
+        && t.Year > 1970 ? t : null;
 }

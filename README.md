@@ -117,7 +117,7 @@ Configuration: `docker-compose/local-agent/config.yml` (same format as `Agent/co
 ### Agent security model
 
 - no open ports, only an `internal: true` network to the socket proxy
-- Docker socket only via `tecnativa/docker-socket-proxy` with `POST=0` (read-only API: list/inspect/stats/logs)
+- Docker socket only via `tecnativa/docker-socket-proxy` with `POST=0` (read-only API: list/inspect/stats/logs, archive GET of `os-release` for the base image, image inspect for the image build date)
 - `/proc` and `/` mounted read-only, container `read_only`, `cap_drop: ALL`, `no-new-privileges`, non-root
 - only write access: `/data/monitoring.json` (atomic via temp file + rename)
 
@@ -129,7 +129,9 @@ Configuration: `docker-compose/local-agent/config.yml` (same format as `Agent/co
   "generated_at": "2026-11-20T07:14:02Z",
   "agent":  { "name": "vm-web-01", "version": "1.0.0", "intervals": { "write": 15, "host": 10, "docker": 30 } },
   "host": {
-    "current": { "hostname": "…", "uptime_seconds": 12345, "cpu_percent": 8.8, "cpu_count": 4, "load": [0.1, 0.2, 0.3],
+    "current": { "hostname": "…", "uptime_seconds": 12345,
+                 "os": { "pretty_name": "Ubuntu 26.04 LTS", "id": "ubuntu", "version_id": "26.04", "version_codename": "resolute" },
+                 "kernel": "6.8.0-45-generic", "cpu_percent": 8.8, "cpu_count": 4, "load": [0.1, 0.2, 0.3],
                  "memory": { "total": 0, "used": 0, "available": 0, "percent": 4.7 }, "swap": { … },
                  "disks":   [ { "mount": "/", "total": 0, "used": 0, "free": 0, "percent": 28.9 } ],
                  "network": [ { "interface": "eth0", "rx_total": 0, "tx_total": 0, "rx_bps": 0.0, "tx_bps": 0.0 } ],
@@ -138,7 +140,9 @@ Configuration: `docker-compose/local-agent/config.yml` (same format as `Agent/co
   },
   "docker": {
     "available": true, "error": null, "engine": { "version": "27.3.1", "api_version": "1.47" },
-    "containers": [ { "id": "…", "name": "web", "image": "nginx:1.27", "state": "running", "health": "healthy",
+    "containers": [ { "id": "…", "name": "web", "image": "nginx:1.27", "image_created": "2025-10-07T08:15:42Z",
+                      "base_image": { "pretty_name": "Debian GNU/Linux 12 (bookworm)", "id": "debian", "version_id": "12", "version_codename": "bookworm" },
+                      "state": "running", "health": "healthy",
                       "exit_code": 0, "restart_count": 0, "started_at": "…", "cpu_percent": 0.4,
                       "memory": { "usage": 0, "limit": 0, "percent": 1.2 }, "network": { "rx_total": 0, "tx_total": 0 },
                       "block_io": { "read_bps": 1250000.0, "write_bps": 310000.0, "read_total": 0, "write_total": 0, "available": true },
@@ -150,6 +154,12 @@ Configuration: `docker-compose/local-agent/config.yml` (same format as `Agent/co
 ```
 
 `ports` contains only host ports published externally (`-p` / `ports:`); ports that are only exposed internally are omitted, and ports bound only to `127.0.0.1` appear only with `docker.ports.include_localhost: true`. With `docker.ports.enabled: false` the key is omitted entirely and the Monitorer hides the ports.
+
+`os` comes from the host's `/etc/os-release` (fallback `/usr/lib/os-release`), `kernel` is the running kernel (`/proc/sys/kernel/osrelease`).
+
+`base_image` is the distribution of the container's image, read from its `os-release` file via the read-only `GET /containers/{id}/archive` (also for stopped containers, cached per image). It is `null` for images without one (`scratch`, some distroless images) and omitted with `docker.base_image: false`.
+
+`image_created` is the build date of the container's image (UTC) from `GET /images/{id}/json`; the socket proxy needs `IMAGES: 1` (read-only with `POST=0`), otherwise it is `null`. Only the Docker overview tiles show it; images from reproducible builds report 1970 and are shown without a date.
 
 `block_io` is the container's disk I/O (block devices according to the cgroup): `read_bps` / `write_bps` = current rate since the last measurement (`docker.interval`), `read_total` / `write_total` = total since container start, only with `docker.block_io.totals: true`.
 

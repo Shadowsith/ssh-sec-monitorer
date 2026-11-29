@@ -9,6 +9,7 @@
   "config.name": "Name der Konfiguration",
   "config.nameWatermark": "leer = Agent-Name",
   "dialog.exportTitle": "config.yml speichern",
+  "docker.baseImage": "Basis-Image (OS des Images)",
   "docker.baseUrl": "Docker-API (Socket-Proxy)",
   "docker.blockIo": "Festplatten-I/O pro Container (aktuelle Lese-/Schreibrate)",
   "docker.blockIoTotals": "Zusätzlich Gesamtwerte seit Containerstart",

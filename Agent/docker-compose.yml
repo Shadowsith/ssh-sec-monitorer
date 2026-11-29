@@ -13,7 +13,8 @@ services:
     image: tecnativa/docker-socket-proxy:latest   # pin a version tag for production
     restart: unless-stopped
     environment:
-      CONTAINERS: 1   # list / inspect / stats / logs
+      CONTAINERS: 1   # list / inspect / stats / logs / archive (GET, os-release only)
+      IMAGES: 1       # image inspect (GET) for the image build date
       INFO: 1
       VERSION: 1
       PING: 1
