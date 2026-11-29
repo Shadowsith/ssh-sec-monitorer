@@ -127,7 +127,7 @@ Configuration: `docker-compose/local-agent/config.yml` (same format as `Agent/co
 {
   "schema_version": 1,
   "generated_at": "2026-11-20T07:14:02Z",
-  "agent":  { "name": "vm-web-01", "version": "1.0.0", "intervals": { "write": 15, "host": 10, "docker": 30 } },
+  "agent":  { "name": "vm-web-01", "version": "1.2.0", "intervals": { "write": 15, "host": 10, "docker": 30 } },
   "host": {
     "current": { "hostname": "…", "uptime_seconds": 12345,
                  "os": { "pretty_name": "Ubuntu 26.04 LTS", "id": "ubuntu", "version_id": "26.04", "version_codename": "resolute" },
