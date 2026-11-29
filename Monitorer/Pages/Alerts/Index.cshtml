@@ -37,7 +37,7 @@ else
                 <tr>
                     <td class="fw-semibold">@a.State.SubjectName</td>
                     <td>@a.RuleName<div class="small text-body-secondary">@L[AlertScenarios.NameKey(a.Scenario)]</div></td>
-                    <td class="small cell-wide">@a.State.Message</td>
+                    <td class="small cell-wide text-pre-line">@a.State.Message</td>
                     <td title="@a.State.FirstDetectedAt.ToBerlinString(L, "format.dateTimeSeconds")">@(((DateTime?)a.State.FirstDetectedAt).ToAgeString(L))</td>
                     <td>
                         @if (a.IsPending)

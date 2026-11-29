@@ -65,11 +65,26 @@ public class AlertEngineService
                         SubjectKey = condition.SubjectKey,
                         SubjectName = condition.SubjectName,
                         Message = condition.Message,
-                        FirstDetectedAt = now
+                        FirstDetectedAt = now,
+                        Revision = condition.Revision
                     };
                     state.Id = await _states.Insert(state);
                     changed = true;
                     _logger.LogInformation("Alert {Rule}: {Subject} detected", rule.Name, condition.SubjectName);
+                }
+                else if (condition.Revision > (state.Revision ?? int.MinValue))
+                {
+                    // new items joined a grouped alert: already mailed -> one new alarm for the whole group,
+                    // not mailed yet -> the pending mail simply lists them too
+                    if (state.SendCount > 0)
+                    {
+                        state.FirstDetectedAt = now;
+                        state.LastSentAt = null;
+                        state.SendCount = 0;
+                        _logger.LogInformation("Alert {Rule}: {Subject} has new items, alerting again", rule.Name, condition.SubjectName);
+                    }
+                    state.Revision = condition.Revision;
+                    changed = true;
                 }
                 changed |= state.SubjectName != condition.SubjectName || state.Message != condition.Message;
                 state.SubjectName = condition.SubjectName;

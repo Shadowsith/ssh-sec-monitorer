@@ -15,18 +15,76 @@ public class CveFindingRepository
 
     public CveFindingRepository(DbConnectionFactory factory) => _factory = factory;
 
-    /// <summary>For the page: open findings first, then the newest. Baseline rows only if asked for.</summary>
-    public async Task<IEnumerable<CveFindingDto>> SelectForPage(bool includeBaseline, int limit)
+    /// <summary>
+    /// Score for ranking and the severity filter - same as <see cref="CveSeverity.FilterScore"/>: CVSS, otherwise the
+    /// rating's highest possible score, NULL = unknown.
+    /// </summary>
+    private const string ScoreSql =
+        "COALESCE(f.cvss, CASE f.severity WHEN 'Critical' THEN 10.0 WHEN 'High' THEN 8.9 WHEN 'Medium' THEN 6.9 WHEN 'Low' THEN 3.9 END)";
+
+    /// <summary>
+    /// Filter of the page (parameters: <see cref="PageFilter"/>). Baseline rows only if asked for; Search is a
+    /// case-insensitive substring of CVE ID, title, description, keyword or check name (strpos instead of ILIKE: no
+    /// escaping of % and _); OnlyOpen = alarmed (not acknowledged); MinCvss = score >= N, unknown severity never matches;
+    /// SinceUtc = published (without a date: first seen) at or after that instant - the same date as the "by date" order.
+    /// </summary>
+    private const string PageWhereSql =
+        $"""
+        WHERE (@IncludeBaseline OR NOT f.is_baseline)
+          AND (NOT @OnlyOpen OR f.acknowledged_at IS NULL)
+          AND (@Search::text IS NULL OR strpos(lower(concat_ws(' ', f.cve_id, f.title, f.description, f.keyword, c.name)), lower(@Search::text)) > 0)
+          AND (@MinCvss::int IS NULL OR {ScoreSql} >= @MinCvss::int)
+          AND (@SinceUtc::timestamptz IS NULL OR COALESCE(f.published_at, f.first_seen_at) >= @SinceUtc::timestamptz)
+        """;
+
+    public record PageFilter(bool IncludeBaseline, string? Search, bool OnlyOpen, int? MinCvss, DateTime? SinceUtc);
+
+    /// <summary>Per check + keyword: exact counts of the matching findings (for the group headers).</summary>
+    public async Task<IEnumerable<CveFindingGroupDto>> SelectGroupsForPage(PageFilter filter)
     {
         using var conn = _factory.Create();
+        return await conn.QueryAsync<CveFindingGroupDto>(
+            $"""
+            SELECT f.check_id, c.name AS check_name, f.keyword,
+                   count(*)::int AS total,
+                   (count(*) FILTER (WHERE f.acknowledged_at IS NULL))::int AS open_count,
+                   (count(*) FILTER (WHERE f.cvss >= 9))::int AS cvss9,
+                   (count(*) FILTER (WHERE f.cvss >= 8 AND f.cvss < 9))::int AS cvss8,
+                   (count(*) FILTER (WHERE f.cvss >= 7 AND f.cvss < 8))::int AS cvss7,
+                   (count(*) FILTER (WHERE f.cvss >= 6 AND f.cvss < 7))::int AS cvss6,
+                   max(f.first_seen_at) AS last_first_seen_at
+            FROM cve_finding f JOIN cve_check c ON c.id = f.check_id
+            {PageWhereSql}
+            GROUP BY f.check_id, c.name, f.keyword
+            """,
+            filter);
+    }
+
+    /// <summary>
+    /// The matching findings, at most <paramref name="perGroupLimit"/> per check + keyword, ordered by group, then rank:
+    /// the most severe first (then open before acknowledged, then the newest), or with <paramref name="byDate"/> the
+    /// newest first (published, otherwise first seen).
+    /// </summary>
+    public async Task<IEnumerable<CveFindingDto>> SelectForPage(PageFilter filter, bool byDate, int perGroupLimit)
+    {
+        var rank = byDate
+            ? $"COALESCE(f.published_at, f.first_seen_at) DESC, {ScoreSql} DESC NULLS LAST, f.cve_id DESC"
+            : $"{ScoreSql} DESC NULLS LAST, (f.acknowledged_at IS NULL) DESC, f.first_seen_at DESC, f.cve_id DESC";
+        using var conn = _factory.Create();
+        var parameters = new DynamicParameters(filter);
+        parameters.Add("perGroupLimit", perGroupLimit);
         return await conn.QueryAsync<CveFindingDto>(
             $"""
-            {SelectWithCheck}
-            WHERE @includeBaseline OR NOT f.is_baseline
-            ORDER BY (f.acknowledged_at IS NULL) DESC, f.first_seen_at DESC, f.cve_id DESC
-            LIMIT @limit
+            SELECT * FROM (
+                SELECT f.*, c.name AS check_name,
+                       row_number() OVER (PARTITION BY f.check_id, f.keyword ORDER BY {rank}) AS group_rank
+                FROM cve_finding f JOIN cve_check c ON c.id = f.check_id
+                {PageWhereSql}
+            ) ranked
+            WHERE group_rank <= @perGroupLimit
+            ORDER BY check_id, keyword, group_rank
             """,
-            new { includeBaseline, limit });
+            parameters);
     }
 
     /// <summary>Open findings of enabled checks (for the alert rules).</summary>
@@ -123,5 +181,23 @@ public class CveFindingRepository
         return await conn.ExecuteAsync(
             "UPDATE cve_finding SET acknowledged_at = @at, acknowledged_by = @by WHERE cve_id = @cveId AND acknowledged_at IS NULL",
             new { cveId, by, at });
+    }
+
+    /// <summary>
+    /// Acknowledges every open CVE of a check (optionally only those of one keyword) - like
+    /// <see cref="Acknowledge"/>, in every check that found them. Returns the number of rows changed.
+    /// </summary>
+    public async Task<int> AcknowledgeGroup(int checkId, string? keyword, string by, DateTime at)
+    {
+        using var conn = _factory.Create();
+        return await conn.ExecuteAsync(
+            """
+            UPDATE cve_finding SET acknowledged_at = @at, acknowledged_by = @by
+            WHERE acknowledged_at IS NULL
+              AND cve_id IN (SELECT cve_id FROM cve_finding
+                             WHERE check_id = @checkId AND (@keyword::text IS NULL OR keyword = @keyword::text)
+                               AND acknowledged_at IS NULL)
+            """,
+            new { checkId, keyword, by, at });
     }
 }

@@ -96,7 +96,7 @@ public class AlertRuleService
         var row = await _repo.SelectById(id);
         if (row is null)
             return ServiceResult<AlertRuleDto>.NotFound(_l["alerts.ruleNotFound", id].Value);
-        var scopeBefore = (row.Scenario, row.AgentId, row.LiveCheckId, row.CertCheckId, row.CveCheckId, row.ContainerPattern);
+        var scopeBefore = (row.Scenario, row.AgentId, row.LiveCheckId, row.CertCheckId, row.CveCheckId, row.MinCvss, row.ContainerPattern);
         var error = await Apply(dto, row);
         if (error is not null)
             return ServiceResult<AlertRuleDto>.InvalidValue(error);
@@ -106,7 +106,7 @@ public class AlertRuleService
 
         await _repo.Update(row);
         // a changed scenario / scope starts fresh - old alerts would no longer match
-        if (scopeBefore != (row.Scenario, row.AgentId, row.LiveCheckId, row.CertCheckId, row.CveCheckId, row.ContainerPattern))
+        if (scopeBefore != (row.Scenario, row.AgentId, row.LiveCheckId, row.CertCheckId, row.CveCheckId, row.MinCvss, row.ContainerPattern))
             await _states.DeleteByRuleId(id);
         return ServiceResult<AlertRuleDto>.Changed(ToDto(row));
     }
@@ -145,6 +145,8 @@ public class AlertRuleService
             return _l["alerts.invalidThreshold"].Value;
         if (dto.Scenario == AlertScenarios.CertExpiring && dto.ThresholdDays is null or < 1 or > 365)
             return _l["alerts.invalidThresholdDays"].Value;
+        if (dto.Scenario == AlertScenarios.CveFound && dto.MinCvss is < 1 or > 10)
+            return _l["alerts.invalidMinCvss"].Value;
         if (dto.Scenario == AlertScenarios.AgentStatus && dto.MinStatus is not (MonitorStatus.Warning or MonitorStatus.Critical))
             return _l["alerts.invalidMinStatus"].Value;
         foreach (var recipient in dto.Recipients.SplitList())
@@ -171,6 +173,7 @@ public class AlertRuleService
         row.LiveCheckId = usesCheck ? dto.LiveCheckId : null;
         row.CertCheckId = usesCert ? dto.CertCheckId : null;
         row.CveCheckId = usesCve ? dto.CveCheckId : null;
+        row.MinCvss = usesCve ? dto.MinCvss : null;
         row.ContainerPattern = AlertScenarios.UsesContainerPattern(dto.Scenario) && !string.IsNullOrWhiteSpace(dto.ContainerPattern)
             ? dto.ContainerPattern.Trim() : null;
         row.ThresholdMinutes = dto.Scenario == AlertScenarios.AgentStale ? dto.ThresholdMinutes : null;
@@ -191,7 +194,8 @@ public class AlertRuleService
         Dictionary<int, string> certs, Dictionary<int, string> cves)
     {
         if (AlertScenarios.UsesCveCheck(r.Scenario))
-            return r.CveCheckId is null ? _l["alerts.allCveChecks"].Value : cves.GetValueOrDefault(r.CveCheckId.Value, "?");
+            return (r.CveCheckId is null ? _l["alerts.allCveChecks"].Value : cves.GetValueOrDefault(r.CveCheckId.Value, "?"))
+                   + " · " + (r.MinCvss is null ? _l["alerts.anySeverity"].Value : _l["alerts.scopeMinCvss", r.MinCvss].Value);
         if (AlertScenarios.UsesCertCheck(r.Scenario))
             return (r.CertCheckId is null ? _l["alerts.allCertChecks"].Value : certs.GetValueOrDefault(r.CertCheckId.Value, "?"))
                    + " · " + _l["alerts.scopeDays", r.ThresholdDays ?? 0].Value;

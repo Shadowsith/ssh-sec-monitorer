@@ -11,4 +11,5 @@ public class AlertStateDb
     public DateTime FirstDetectedAt { get; set; }       // first_detected_at
     public DateTime? LastSentAt { get; set; }           // last_sent_at
     public int SendCount { get; set; }                  // send_count
+    public int? Revision { get; set; }                  // revision (grouped alerts: higher = new items, alert again)
 }

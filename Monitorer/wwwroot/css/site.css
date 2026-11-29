@@ -31,6 +31,16 @@
 
 .cell-wide { max-width: 22rem; }
 
+/* multi-line messages (grouped alerts list one item per line) */
+.text-pre-line { white-space: pre-line; }
+
+.search-box { max-width: 32rem; }
+
+/* CVE page: group header rows - only slightly darker / lighter than the table, works in both themes */
+.table > tbody > tr.table-group-header > * { --bs-table-bg: var(--bs-secondary-bg); }
+.group-toggle .bi-chevron-right { display: inline-block; transition: transform .2s; }
+.group-toggle:not(.collapsed) .bi-chevron-right { transform: rotate(90deg); }
+
 .chart-box { position: relative; width: 100%; height: 280px; }
 
 .log-tail {

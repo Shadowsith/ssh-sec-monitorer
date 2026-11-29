@@ -68,7 +68,7 @@ public partial class AlertService
                 .Replace("{{Rule}}", WebUtility.HtmlEncode(_l["mail.rule", rule.Name].Value))
                 .Replace("{{Scenario}}", WebUtility.HtmlEncode(_l[AlertScenarios.NameKey(rule.Scenario)].Value))
                 .Replace("{{Subject}}", WebUtility.HtmlEncode(state.SubjectName))
-                .Replace("{{Message}}", WebUtility.HtmlEncode(state.Message ?? ""))
+                .Replace("{{Message}}", WebUtility.HtmlEncode(state.Message ?? "").ReplaceLineEndings("<br>"))   // multi-line: grouped alerts
                 .Replace("{{Since}}", WebUtility.HtmlEncode(since))
                 .Replace("{{Repeat}}", WebUtility.HtmlEncode(repeat))
                 .Replace("{{Time}}", DateTime.UtcNow.ToBerlinString(_l, "format.dateTimeSeconds"));

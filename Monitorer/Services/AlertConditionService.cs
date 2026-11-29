@@ -189,26 +189,47 @@ public class AlertConditionService
         }
     }
 
+    /// <summary>Max. CVEs listed in one alert message (the CVE page shows all of them).</summary>
+    private const int MaxCvesPerMessage = 50;
+
     /// <summary>
-    /// One condition per CVE ID - not per check - so a CVE found by several checks / sources is one alert and one mail.
-    /// It lasts until the CVE is acknowledged.
+    /// One condition per CVE check + keyword: all open CVEs (at or above the rule's minimum severity) of the group are one alert with one mail listing them.
+    /// The revision is the newest finding id - CVEs found later raise it, so the group is alerted again once
+    /// (with all of its open CVEs); acknowledging never raises it. The alert lasts until all are acknowledged.
     /// </summary>
     private IEnumerable<AlertConditionDto> CvesFound(AlertRuleDb rule, AlertContextDto context) =>
         context.CveFindings
             .Where(f => rule.CveCheckId is null || f.CheckId == rule.CveCheckId)
-            .GroupBy(f => f.CveId)
+            .Where(f => MatchesMinCvss(rule, f))
+            .GroupBy(f => (f.CheckId, f.Keyword))
             .Select(g =>
             {
-                var first = g.OrderByDescending(f => f.EnrichedAt.HasValue).First();
-                var severity = first.Cvss is null
-                    ? first.Severity ?? "–"
-                    : $"{first.Severity} (CVSS {first.Cvss.Value.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture)})";
-                var providers = string.Join(", ", g.SelectMany(f => CveProviders.Parse(f.Providers)).Distinct()
-                    .Select(CveProviders.DisplayName));
-                var checks = string.Join(", ", g.Select(f => f.CheckName).Distinct());
-                return Condition($"cve:{g.Key}", $"{g.Key} · {checks}",
-                    _l["condition.cveFound", first.Title ?? "–", severity, providers, string.Join(", ", g.Select(f => f.Keyword).Distinct()), first.Link].Value);
+                var findings = g.OrderByDescending(f => f.Score ?? -1).ThenByDescending(f => f.FirstSeenAt).ThenByDescending(f => f.CveId).ToList();
+                var lines = findings.Take(MaxCvesPerMessage).Select(CveLine).ToList();
+                if (findings.Count > MaxCvesPerMessage)
+                    lines.Add(_l["condition.cveMore", findings.Count - MaxCvesPerMessage].Value);
+                var header = _l["condition.cveGroup", findings.Count, g.Key.Keyword, findings[0].CheckName].Value;
+                return new AlertConditionDto
+                {
+                    SubjectKey = $"cve:{g.Key.CheckId}:{g.Key.Keyword}",
+                    SubjectName = $"{findings[0].CheckName} · {g.Key.Keyword}",
+                    Message = header + "\n" + string.Join("\n", lines),
+                    Revision = findings.Max(f => f.Id)
+                };
             });
+
+    /// <summary>Rule filter "CVSS >= N". CVEs of unknown severity always match - better one mail too many.</summary>
+    private static bool MatchesMinCvss(AlertRuleDb rule, CveFindingDto f) =>
+        rule.MinCvss is null || f.Score is not { } score || score >= rule.MinCvss.Value;
+
+    private string CveLine(CveFindingDto f)
+    {
+        var severity = f.Cvss is null
+            ? f.Severity ?? "–"
+            : $"{f.Severity} (CVSS {f.Cvss.Value.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture)})";
+        var providers = string.Join(", ", CveProviders.Parse(f.Providers).Select(CveProviders.DisplayName));
+        return _l["condition.cveLine", f.CveId, f.Title ?? "–", severity, providers, f.Link].Value;
+    }
 
     private IEnumerable<AlertConditionDto> ContainersDown(AlertRuleDb rule, AgentDb agent, AlertContextDto context)
     {

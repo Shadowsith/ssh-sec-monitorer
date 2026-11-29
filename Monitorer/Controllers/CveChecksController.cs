@@ -48,10 +48,25 @@ public class CveChecksController : ControllerBase
     public async Task<ActionResult<CveCheckDto>> Run(int id, CancellationToken ct)
         => (await _runner.RunNow(id, ct)).ToActionResult();
 
-    /// <summary>Found CVEs, open ones first (max. 200).</summary>
+    /// <summary>
+    /// Found CVEs per check + keyword (max. 100 per group, most severe first; counts are exact).
+    /// Only open (alarmed) CVEs unless all=true (acknowledged too; baseline with baseline=true or q / min).
+    /// q searches the text, min = CVSS >= N, since=yyyy-MM-dd = published (or first seen) on / after that day,
+    /// sort=date lists the newest first instead of the most severe.
+    /// </summary>
     [HttpGet("findings")]
-    public async Task<ActionResult<List<CveFindingDto>>> GetFindings([FromQuery] bool baseline = false)
-        => (await _findings.GetForPage(baseline)).ToActionResult();
+    public async Task<ActionResult<List<CveFindingGroupDto>>> GetFindings([FromQuery] bool all = false,
+        [FromQuery] bool baseline = false, [FromQuery] string? q = null, [FromQuery] int? min = null, [FromQuery] DateOnly? since = null,
+        [FromQuery] string? sort = null)
+        => (await _findings.GetForPage(all, baseline, q, min, since, sort == SortByDate)).ToActionResult();
+
+    /// <summary>Value of ?sort= that lists the CVEs of a group by date (newest first).</summary>
+    public const string SortByDate = "date";
+
+    /// <summary>Acknowledges all open CVEs of a check, or of one keyword of it (ends that group's alarm).</summary>
+    [HttpPost("{id:int}/acknowledge")]
+    public async Task<ActionResult<int>> AcknowledgeGroup(int id, [FromQuery] string? keyword = null)
+        => (await _findings.AcknowledgeGroup(id, keyword, User.GetDisplayName())).ToActionResult();
 
     /// <summary>Acknowledges a CVE in all checks that found it (ends its alarm).</summary>
     [HttpPost("findings/{cveId}/acknowledge")]

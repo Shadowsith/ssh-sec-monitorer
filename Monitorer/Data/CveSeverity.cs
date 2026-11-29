@@ -28,6 +28,22 @@ public static class CveSeverity
         _ => null
     };
 
+    /// <summary>Choices of the "CVSS >= N" filters (alert rule, CVE search).</summary>
+    public static readonly int[] FilterSteps = [9, 8, 7, 6, 5, 4];
+
+    /// <summary>
+    /// Score used for a rule's "CVSS >= N" filter: the CVSS score, otherwise the highest score the rating allows
+    /// (a "High" without score may be 8.9, so it is not dropped by ">= 8"). Null = severity unknown.
+    /// </summary>
+    public static decimal? FilterScore(decimal? cvss, string? severity) => cvss ?? severity switch
+    {
+        Critical => 10.0m,
+        High => 8.9m,
+        Medium => 6.9m,
+        Low => 3.9m,
+        _ => null
+    };
+
     public static string CssClass(string? severity) => severity switch
     {
         Critical => "danger",

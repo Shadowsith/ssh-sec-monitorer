@@ -66,6 +66,17 @@
                     <option value="">@L["alerts.allCveChecksOption"]</option>
                 </select>
             </div>
+            <div class="col-md-6" data-show-for="scenario" data-show-value="@AlertScenarios.CveFound">
+                <label asp-for="Input.MinCvss" class="form-label">@L["alerts.minCvss"]</label>
+                <select asp-for="Input.MinCvss" class="form-select">
+                    <option value="">@L["alerts.anySeverityOption"]</option>
+                    @foreach (var score in CveSeverity.FilterSteps)
+                    {
+                        <option value="@score">@L["alerts.minCvssOption", score, L["cveChecks.severity." + CveSeverity.FromScore(score)!.ToLowerInvariant()]]</option>
+                    }
+                </select>
+                <div class="form-text">@L["alerts.minCvssHint"]</div>
+            </div>
             <div class="col-md-6" data-show-for="scenario" data-show-value="@containerScenarios">
                 <label asp-for="Input.ContainerPattern" class="form-label">@L["alerts.containerPattern"]</label>
                 <input asp-for="Input.ContainerPattern" class="form-control font-monospace" placeholder="@L["alerts.containerPatternPlaceholder"]" />

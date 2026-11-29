@@ -52,7 +52,7 @@ public class CreateCveTables : Migration
             .AddColumn("cve_check_id").AsInt32().Nullable()
                 .ForeignKey("fk_alert_rule_cve_check", "cve_check", "id").OnDelete(System.Data.Rule.Cascade);
 
-        // default rule: all CVE checks, one mail per new CVE, no all-clear on acknowledge
+        // default rule: all CVE checks, no all-clear on acknowledge (migration 013: grouped mails, CVSS >= 9 only)
         Insert.IntoTable("alert_rule")
             .Row(new { name = "Neue CVE gefunden", scenario = "CveFound", delay_minutes = 0, repeat_minutes = 0, notify_recovery = false });
     }

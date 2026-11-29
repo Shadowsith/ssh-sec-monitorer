@@ -24,6 +24,7 @@ public class AlertRuleDto : AlertRuleDb
         ContainerPattern = row.ContainerPattern;
         ThresholdMinutes = row.ThresholdMinutes;
         ThresholdDays = row.ThresholdDays;
+        MinCvss = row.MinCvss;
         MinStatus = row.MinStatus;
         IgnoreCleanExit = row.IgnoreCleanExit;
         DelayMinutes = row.DelayMinutes;
