@@ -40,7 +40,7 @@ class SiteUi {
 
     /** Selects with data-auto-submit submit their form on change (e.g. role per user). */
     static bindAutoSubmit(root) {
-        root.querySelectorAll('select[data-auto-submit]').forEach(select => {
+        root.querySelectorAll('select[data-auto-submit], input[data-auto-submit]').forEach(select => {
             select.addEventListener('change', () => select.form && select.form.requestSubmit());
         });
     }

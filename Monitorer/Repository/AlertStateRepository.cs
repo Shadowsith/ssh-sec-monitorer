@@ -22,14 +22,14 @@ public class AlertStateRepository
         using var conn = _factory.Create();
         return await conn.ExecuteScalarAsync<int>(
             """
-            INSERT INTO alert_state (rule_id, subject_key, subject_name, message, first_detected_at, last_sent_at, send_count)
-            VALUES (@RuleId, @SubjectKey, @SubjectName, @Message, @FirstDetectedAt, @LastSentAt, @SendCount)
+            INSERT INTO alert_state (rule_id, subject_key, subject_name, message, first_detected_at, last_sent_at, send_count, revision)
+            VALUES (@RuleId, @SubjectKey, @SubjectName, @Message, @FirstDetectedAt, @LastSentAt, @SendCount, @Revision)
             RETURNING id
             """,
             row);
     }
 
-    /// <summary>UPDATE — message and send bookkeeping of an active alert.</summary>
+    /// <summary>UPDATE — message, send bookkeeping and revision of an active alert.</summary>
     public async Task<bool> Update(AlertStateDb row)
     {
         using var conn = _factory.Create();
@@ -38,8 +38,10 @@ public class AlertStateRepository
             UPDATE alert_state
             SET subject_name = @SubjectName,
                 message = @Message,
+                first_detected_at = @FirstDetectedAt,
                 last_sent_at = @LastSentAt,
-                send_count = @SendCount
+                send_count = @SendCount,
+                revision = @Revision
             WHERE id = @Id
             """,
             row);

@@ -1,0 +1,258 @@
+@page
+@model Monitorer.Pages.CveChecks.IndexModel
+@{
+    ViewData["Title"] = L["nav.cveChecks"];
+    var openCount = Model.FindingGroups.Sum(g => g.OpenCount);
+}
+<div data-live="cves">
+    <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+        <h1 class="h3 mb-0">@L["nav.cveChecks"]</h1>
+        @if (User.IsAdmin())
+        {
+            <a class="btn btn-primary" asp-page="Edit"><i class="bi bi-plus-lg me-1"></i>@L["cveChecks.add"]</a>
+        }
+    </div>
+    <p class="text-body-secondary">@L["cveChecks.intro"]</p>
+
+    @if (Model.Checks.Count == 0)
+    {
+        <div class="alert alert-info">@L["cveChecks.empty"]</div>
+    }
+    else
+    {
+        <div class="card shadow-sm mb-4">
+            <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0">
+                    <thead>
+                    <tr>
+                        <th>@L["common.name"]</th>
+                        <th>@L["cveChecks.keywords"]</th>
+                        <th>@L["cveChecks.providers"]</th>
+                        <th class="text-end">@L["cveChecks.intervalColumn"]</th>
+                        <th>@L["common.status"]</th>
+                        <th class="text-end">@L["cveChecks.open"]</th>
+                        <th>@L["cveChecks.checked"]</th>
+                        <th>@L["cveChecks.message"]</th>
+                        <th class="text-end">@L["common.actions"]</th>
+                    </tr>
+                    </thead>
+                    <tbody>
+                    @foreach (var check in Model.Checks)
+                    {
+                        var keywords = check.KeywordList();
+                        <tr>
+                            <td class="fw-semibold">@check.Name</td>
+                            <td title="@string.Join(", ", keywords)">
+                                @foreach (var keyword in keywords.Take(5))
+                                {
+                                    <span class="badge text-bg-light border me-1">@keyword</span>
+                                }
+                                @if (keywords.Count > 5)
+                                {
+                                    <span class="small text-body-secondary">+@(keywords.Count - 5)</span>
+                                }
+                            </td>
+                            <td class="small">@string.Join(", ", check.Providers.Select(CveProviders.DisplayName))</td>
+                            <td class="text-end text-nowrap">@check.IntervalMinutes min</td>
+                            <td>
+                                <partial name="_StatusBadge" model='check.Enabled ? check.LastStatus : "Disabled"' />
+                                @if (check.BaselinePending && check.Enabled)
+                                {
+                                    <span class="badge text-bg-light border ms-1" title="@L["cveChecks.baselinePendingHint"]">@L["cveChecks.baselinePending"]</span>
+                                }
+                            </td>
+                            <td class="text-end">
+                                @if (check.OpenCount > 0)
+                                {
+                                    <span class="badge text-bg-warning">@check.OpenCount</span>
+                                }
+                                else
+                                {
+                                    <span class="text-body-secondary">0</span>
+                                }
+                            </td>
+                            <td title="@check.LastCheckedAt.ToBerlinString(L, "format.dateTimeSeconds")">@check.LastCheckedAt.ToAgeString(L)</td>
+                            <td class="small text-body-secondary text-truncate cell-wide" title="@check.LastMessage">@check.LastMessage</td>
+                            <td class="text-end text-nowrap">
+                                <form method="post" asp-page-handler="Run" asp-all-route-data="@Model.ViewRouteWith(("id", check.Id.ToString()))" class="d-inline">
+                                    <button class="btn btn-sm btn-outline-primary" title="@L["cveChecks.runNow"]"><i class="bi bi-play"></i></button>
+                                </form>
+                                @if (check.OpenCount > 0)
+                                {
+                                    <form method="post" asp-page-handler="AcknowledgeGroup" asp-all-route-data="@Model.ViewRouteWith(("checkId", check.Id.ToString()))" class="d-inline">
+                                        <button class="btn btn-sm btn-outline-success" title="@L["cveChecks.acknowledgeCheckHint", check.OpenCount]"><i class="bi bi-check2-all"></i></button>
+                                    </form>
+                                }
+                                @if (User.IsAdmin())
+                                {
+                                    <a class="btn btn-sm btn-outline-secondary" asp-page="Edit" asp-route-id="@check.Id" title="@L["common.edit"]"><i class="bi bi-pencil"></i></a>
+                                }
+                            </td>
+                        </tr>
+                    }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-2">
+            <h2 class="h5 mb-0">@L["cveChecks.findings"] <span class="badge text-bg-@(openCount > 0 ? "warning" : "light border") ms-1">@L["cveChecks.openCount", openCount]</span></h2>
+            @* baseline rows are acknowledged - only meaningful while acknowledged CVEs are shown *@
+            @if (Model.ShowAll)
+            {
+                var toggled = Model.ViewRouteData;
+                if (Model.ShowBaseline) toggled.Remove("baseline"); else toggled["baseline"] = "true";
+                <a class="btn btn-sm btn-outline-secondary" asp-page="Index" asp-all-route-data="toggled"><i class="bi @(Model.ShowBaseline ? "bi-eye-slash" : "bi-eye") me-1"></i>@(Model.ShowBaseline ? L["cveChecks.hideBaseline"] : L["cveChecks.showBaseline"])</a>
+            }
+        </div>
+        <form method="get" asp-page="Index" role="search" class="d-flex flex-wrap align-items-center gap-2 mb-2">
+            @if (Model.ShowBaseline)
+            {
+                <input type="hidden" name="baseline" value="true" />
+            }
+            <div class="input-group input-group-sm flex-grow-1 search-box">
+                <span class="input-group-text"><i class="bi bi-search"></i></span>
+                <input type="search" id="cve-search" name="q" value="@Model.Search" maxlength="200" class="form-control"
+                       placeholder="@L["cveChecks.searchPlaceholder"]" aria-label="@L["cveChecks.searchPlaceholder"]" />
+                <button class="btn btn-outline-primary" type="submit">@L["cveChecks.search"]</button>
+            </div>
+            <select name="min" class="form-select form-select-sm w-auto" aria-label="@L["cveChecks.severity"]" data-auto-submit>
+                <option value="">@L["cveChecks.anySeverity"]</option>
+                @foreach (var score in CveSeverity.FilterSteps)
+                {
+                    <option value="@score" selected="@(Model.MinCvss == score)">@L["alerts.minCvssOption", score, L["cveChecks.severity." + CveSeverity.FromScore(score)!.ToLowerInvariant()]]</option>
+                }
+            </select>
+            <div class="input-group input-group-sm w-auto">
+                <label class="input-group-text" for="cve-since">@L["cveChecks.since"]</label>
+                <input type="date" id="cve-since" name="since" value="@Model.Since?.ToString("yyyy-MM-dd")" class="form-control"
+                       title="@L["cveChecks.sinceHint"]" />
+            </div>
+            <select name="sort" class="form-select form-select-sm w-auto" aria-label="@L["cveChecks.sort"]" title="@L["cveChecks.sort"]" data-auto-submit>
+                <option value="">@L["cveChecks.sortSeverity"]</option>
+                <option value="@Monitorer.Controllers.CveChecksController.SortByDate" selected="@Model.SortByDate">@L["cveChecks.sortDate"]</option>
+            </select>
+            <div class="form-check form-switch mb-0">
+                <input class="form-check-input" type="checkbox" role="switch" id="cve-show-all" name="all" value="true"
+                       checked="@Model.ShowAll" data-auto-submit />
+                <label class="form-check-label small" for="cve-show-all" title="@L["cveChecks.showAllHint"]">@L["cveChecks.showAll"]</label>
+            </div>
+            @if (Model.IsFiltered)
+            {
+                <a class="btn btn-sm btn-link" asp-page="Index"><i class="bi bi-x-lg me-1"></i>@L["cveChecks.clearSearch"]</a>
+            }
+        </form>
+        @if (Model.IsSearching)
+        {
+            <p class="small text-body-secondary mb-2">@(Model.ShowAll ? L["cveChecks.searchHintAll"] : L["cveChecks.searchHint"])</p>
+        }
+        @if (Model.FindingGroups.Count == 0)
+        {
+            <div class="alert alert-light border">@(Model.IsSearching ? L["cveChecks.noSearchResults"] : Model.ShowAll ? L["cveChecks.noFindings"] : L["cveChecks.noOpenFindings"])</div>
+        }
+        else
+        {
+            @* searching opens every group (hits must be visible); otherwise the open groups are remembered *@
+            var searching = Model.IsSearching;
+            <div class="card shadow-sm" data-remember-collapse="@(searching ? null : "ssm-cve-groups-open")">
+                <div class="table-responsive">
+                    <table class="table table-hover align-middle mb-0">
+                        <thead>
+                        <tr>
+                            <th>CVE</th>
+                            <th>@L["cveChecks.title"]</th>
+                            <th>@L["cveChecks.severity"]</th>
+                            <th>@L["cveChecks.providers"]</th>
+                            <th>@L["cveChecks.published"]</th>
+                            <th>@L["cveChecks.firstSeen"]</th>
+                            <th>@L["common.status"]</th>
+                            <th class="text-end">@L["common.actions"]</th>
+                        </tr>
+                        </thead>
+                        @foreach (var group in Model.FindingGroups)
+                        {
+                            <tbody>
+                            <tr class="table-group-header">
+                                <th colspan="7" class="fw-normal">
+                                    <button type="button" class="btn btn-sm p-0 border-0 text-reset text-start group-toggle @(searching ? "" : "collapsed")"
+                                            data-bs-toggle="collapse" data-bs-target="#@group.ElementId" aria-controls="@group.ElementId"
+                                            aria-expanded="@(searching ? "true" : "false")">
+                                        <i class="bi bi-chevron-right me-1"></i><i class="bi bi-tag me-1"></i><span class="fw-semibold">@group.Keyword</span>
+                                        <span class="text-body-secondary ms-1">· @group.CheckName</span>
+                                    </button>
+                                    <span class="badge text-bg-@(group.OpenCount > 0 ? "warning" : "light border") ms-2">@L["cveChecks.openCount", group.OpenCount]</span>
+                                    @foreach (var scoreClass in CveFindingGroupDto.ScoreClasses)
+                                    {
+                                        var count = group.CountScoreClass(scoreClass);
+                                        if (count > 0)
+                                        {
+                                            <span class="badge text-bg-@CveSeverity.CssClass(CveSeverity.FromScore(scoreClass)) ms-1" title="@L["cveChecks.scoreClassHint", scoreClass]">@L["cveChecks.scoreClass", scoreClass, count]</span>
+                                        }
+                                    }
+                                    <span class="small text-body-secondary ms-2" title="@(group.IsPartial ? L["cveChecks.groupPartialHint"] : null)">@(group.IsPartial ? L["cveChecks.groupPartial", group.Findings.Count, group.Total] : L["cveChecks.groupTotal", group.Total])</span>
+                                </th>
+                                <th class="text-end">
+                                    @if (group.OpenCount > 0)
+                                    {
+                                        <form method="post" asp-page-handler="AcknowledgeGroup" asp-all-route-data="@Model.ViewRouteWith(("checkId", group.CheckId.ToString()), ("keyword", group.Keyword))" class="d-inline">
+                                            <button class="btn btn-sm btn-success text-nowrap" title="@L["cveChecks.acknowledgeGroupHint"]"><i class="bi bi-check2-all me-1"></i>@L["cveChecks.acknowledgeGroup"]</button>
+                                        </form>
+                                    }
+                                </th>
+                            </tr>
+                            </tbody>
+                            <tbody id="@group.ElementId" class="collapse accordion-collapse @(searching ? "show" : "")">
+                            @foreach (var f in group.Findings)
+                            {
+                            <tr class="@(f.IsOpen ? "" : "text-body-secondary")">
+                                <td class="text-nowrap"><a href="@f.Link" target="_blank" rel="noopener noreferrer" class="font-monospace">@f.CveId</a></td>
+                                <td class="text-truncate cell-wide" title="@(f.Description ?? f.Title)">@(f.Title ?? "–")</td>
+                                <td class="text-nowrap">
+                                    @if (f.Severity is not null)
+                                    {
+                                        <span class="badge text-bg-@CveSeverity.CssClass(f.Severity)">@L["cveChecks.severity." + f.Severity.ToLowerInvariant()]</span>
+                                    }
+                                    @if (f.Cvss is not null)
+                                    {
+                                        <span class="small ms-1">@f.Cvss.Value.ToString("0.0")</span>
+                                    }
+                                    @if (f.Severity is null && f.Cvss is null)
+                                    {
+                                        <span>–</span>
+                                    }
+                                </td>
+                                <td class="small">@string.Join(", ", CveProviders.Parse(f.Providers).Select(CveProviders.DisplayName))</td>
+                                <td class="text-nowrap">@f.PublishedAt.ToBerlinString(L, "format.date")</td>
+                                <td class="text-nowrap" title="@f.FirstSeenAt.ToBerlinString(L, "format.dateTimeSeconds")">@f.FirstSeenAt.ToBerlinString(L)</td>
+                                <td class="text-nowrap">
+                                    @if (f.IsOpen)
+                                    {
+                                        <span class="badge text-bg-warning"><i class="bi bi-exclamation-triangle me-1"></i>@L["cveChecks.statusOpen"]</span>
+                                    }
+                                    else if (f.IsBaseline)
+                                    {
+                                        <span class="badge text-bg-light border" title="@L["cveChecks.baselineHint"]">@L["cveChecks.baseline"]</span>
+                                    }
+                                    else
+                                    {
+                                        <span class="badge text-bg-success" title="@f.AcknowledgedAt.ToBerlinString(L)"><i class="bi bi-check2 me-1"></i>@L["cveChecks.acknowledgedBy", f.AcknowledgedBy ?? "?"]</span>
+                                    }
+                                </td>
+                                <td class="text-end">
+                                    @if (f.IsOpen)
+                                    {
+                                        <form method="post" asp-page-handler="Acknowledge" asp-all-route-data="@Model.ViewRouteWith(("cveId", f.CveId))" class="d-inline">
+                                            <button class="btn btn-sm btn-outline-success" title="@L["cveChecks.acknowledgeHint"]"><i class="bi bi-check2 me-1"></i>@L["cveChecks.acknowledge"]</button>
+                                        </form>
+                                    }
+                                </td>
+                            </tr>
+                            }
+                            </tbody>
+                        }
+                    </table>
+                </div>
+            </div>
+        }
+    }
+</div>
