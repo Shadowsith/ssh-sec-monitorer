@@ -19,9 +19,11 @@ public static class AlertScenarios
     public const string CertExpiring = "CertExpiring";
     /// <summary>A CVE check found a new CVE that is not acknowledged yet.</summary>
     public const string CveFound = "CveFound";
+    /// <summary>The distribution of a VM (optionally of container base images) runs out of support within N days.</summary>
+    public const string OsEndOfLife = "OsEndOfLife";
 
     public static readonly string[] All =
-        [AgentUnreachable, AgentStale, AgentStatus, LiveCheckDown, ContainerDown, ContainerMissing, CertExpiring, CveFound];
+        [AgentUnreachable, AgentStale, AgentStatus, LiveCheckDown, ContainerDown, ContainerMissing, CertExpiring, CveFound, OsEndOfLife];
 
     public static bool IsValid(string value) => All.Contains(value);
 
@@ -29,7 +31,9 @@ public static class AlertScenarios
     public static bool UsesLiveCheck(string scenario) => scenario == LiveCheckDown;
     public static bool UsesCertCheck(string scenario) => scenario == CertExpiring;
     public static bool UsesCveCheck(string scenario) => scenario == CveFound;
-    public static bool UsesContainerPattern(string scenario) => scenario is ContainerDown or ContainerMissing;
+    public static bool UsesContainerPattern(string scenario) => scenario is ContainerDown or ContainerMissing or OsEndOfLife;
+    /// <summary>Scenarios with "alert at &lt;= N days left" (column threshold_days).</summary>
+    public static bool UsesThresholdDays(string scenario) => scenario is CertExpiring or OsEndOfLife;
 
     /// <summary>Translation key of the display name, e.g. "scenario.agentUnreachable".</summary>
     public static string NameKey(string scenario) => "scenario." + char.ToLowerInvariant(scenario[0]) + scenario[1..];

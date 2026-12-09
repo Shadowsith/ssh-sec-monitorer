@@ -16,7 +16,7 @@
                 }
                 <dl class="row small mb-0 mt-3">
                     <dt class="col-5 text-body-secondary fw-normal">@L["host.hostname"]</dt><dd class="col-7 mb-1">@(Model.Hostname ?? "–")</dd>
-                    <dt class="col-5 text-body-secondary fw-normal">@L["host.os"]</dt><dd class="col-7 mb-1">@(Model.Os?.PrettyName ?? "–")</dd>
+                    <dt class="col-5 text-body-secondary fw-normal">@L["host.os"]</dt><dd class="col-7 mb-1">@(Model.Os?.PrettyName ?? "–") <partial name="_EolBadge" model="Model.Os" /></dd>
                     <dt class="col-5 text-body-secondary fw-normal">Kernel</dt><dd class="col-7 mb-1">@(Model.Kernel ?? "–")</dd>
                     <dt class="col-5 text-body-secondary fw-normal">Load (1/5/15)</dt>
                     <dd class="col-7 mb-1">@(Model.Load is null ? "–" : string.Join(" / ", Model.Load.Select(l => l.ToString("0.00", System.Globalization.CultureInfo.CurrentCulture))))</dd>

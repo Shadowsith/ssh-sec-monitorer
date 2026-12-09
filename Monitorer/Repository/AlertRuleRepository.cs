@@ -42,10 +42,10 @@ public class AlertRuleRepository
         return await conn.ExecuteScalarAsync<int>(
             """
             INSERT INTO alert_rule (name, scenario, agent_id, live_check_id, cert_check_id, cve_check_id, container_pattern,
-                                    threshold_minutes, threshold_days, min_status, min_cvss, ignore_clean_exit, delay_minutes, repeat_minutes, notify_recovery,
+                                    threshold_minutes, threshold_days, min_status, min_cvss, ignore_clean_exit, include_containers, delay_minutes, repeat_minutes, notify_recovery,
                                     recipients, enabled)
             VALUES (@Name, @Scenario, @AgentId, @LiveCheckId, @CertCheckId, @CveCheckId, @ContainerPattern,
-                    @ThresholdMinutes, @ThresholdDays, @MinStatus, @MinCvss, @IgnoreCleanExit, @DelayMinutes, @RepeatMinutes, @NotifyRecovery,
+                    @ThresholdMinutes, @ThresholdDays, @MinStatus, @MinCvss, @IgnoreCleanExit, @IncludeContainers, @DelayMinutes, @RepeatMinutes, @NotifyRecovery,
                     @Recipients, @Enabled)
             RETURNING id
             """,
@@ -70,6 +70,7 @@ public class AlertRuleRepository
                 min_status = @MinStatus,
                 min_cvss = @MinCvss,
                 ignore_clean_exit = @IgnoreCleanExit,
+                include_containers = @IncludeContainers,
                 delay_minutes = @DelayMinutes,
                 repeat_minutes = @RepeatMinutes,
                 notify_recovery = @NotifyRecovery,
