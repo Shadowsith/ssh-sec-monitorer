@@ -1,0 +1,27 @@
+@model OsReleaseDto?
+@inject Monitorer.Services.EolCatalog Eol
+@inject Microsoft.Extensions.Options.IOptions<EolSettings> EolOptions
+@{
+    // support status of a distribution (host or container base image); nothing for rolling / unknown ones
+    var info = Eol.Lookup(Model);
+}
+@if (info is not null)
+{
+    var now = DateTime.UtcNow;
+    var s = EolOptions.Value;
+    var level = info.Level(now, s.WarnDays, s.CriticalDays);
+    var days = info.DaysLeft(now);
+    var until = info.Release.EolDate.ToBerlinString(L, "format.date");
+    var text = level == EolLevels.Eol
+        ? L["eol.ended"].Value
+        : days is null
+            ? L["eol.supported"].Value
+            : level == EolLevels.Ok ? L["eol.until", until].Value : L["eol.daysLeft", days].Value;
+    var tooltip = new List<string> { info.Release.Label ?? $"{info.Release.ProductLabel} {info.Release.Cycle}" };
+    tooltip.Add(info.Release.EolDate is null ? L["eol.noDate"].Value : L["eol.endOfSupport", until].Value);
+    if (info.Release.ExtendedEolDate is { } extended)
+        tooltip.Add(L["eol.extended", ((DateTime?)extended).ToBerlinString(L, "format.date")].Value);
+    tooltip.Add(L["eol.source"].Value);
+    <span class="badge rounded-pill text-bg-@EolLevels.CssClass(level) eol-badge" title="@string.Join("\n", tooltip)"
+          data-eol-level="@level"><i class="bi bi-calendar-x me-1"></i>@text</span>
+}

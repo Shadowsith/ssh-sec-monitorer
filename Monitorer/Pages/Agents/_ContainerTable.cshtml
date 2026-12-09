@@ -50,7 +50,7 @@
                     <td class="small text-truncate cell-wide" title="@c.Image"><code>@c.Image</code>
                         @if (c.BaseImage?.PrettyName is { } baseImage)
                         {
-                            <div class="text-body-secondary text-truncate" title="@L["containers.baseImage"]">@baseImage</div>
+                            <div class="text-body-secondary text-truncate"><span title="@L["containers.baseImage"]">@baseImage</span> <partial name="_EolBadge" model="c.BaseImage" /></div>
                         }
                     </td>
                     <td><span class="badge text-bg-@stateClass">@c.StateText</span></td>

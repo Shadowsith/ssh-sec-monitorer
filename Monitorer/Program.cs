@@ -42,6 +42,7 @@ try
     builder.Services.Configure<MailSettings>(config.GetSection("Mail"));
     builder.Services.Configure<MonitoringSettings>(config.GetSection("Monitoring"));
     builder.Services.Configure<CveSettings>(config.GetSection("Cve"));
+    builder.Services.Configure<EolSettings>(config.GetSection("Eol"));
     builder.Services.Configure<SwaggerSettings>(config.GetSection("Swagger"));
 
     var dbConfig = config.GetSection("DbConfig").Get<DbConfig>() ?? new DbConfig();
@@ -184,11 +185,19 @@ try
         c.DefaultRequestHeaders.UserAgent.ParseAdd("SshSecMonitorer/1.0");
     });
 
+    // ---------------------------------------------------------------- HTTP client for the OS end-of-life data
+    builder.Services.AddHttpClient(EolRefreshService.HttpClientName, c =>
+    {
+        c.Timeout = TimeSpan.FromSeconds(30);
+        c.DefaultRequestHeaders.UserAgent.ParseAdd("SshSecMonitorer/1.0");
+    });
+
     // ---------------------------------------------------------------- application services
     builder.Services.AddSingleton<SetupState>();
     builder.Services.AddSingleton<LoginThrottleService>();
     builder.Services.AddSingleton<PollScheduler>();
     builder.Services.AddSingleton<LiveUpdateService>();
+    builder.Services.AddSingleton<EolCatalog>();
 
     builder.Services.AddScoped<UserRepository>();
     builder.Services.AddScoped<SshCredentialRepository>();
@@ -198,6 +207,7 @@ try
     builder.Services.AddScoped<CertCheckRepository>();
     builder.Services.AddScoped<CveCheckRepository>();
     builder.Services.AddScoped<CveFindingRepository>();
+    builder.Services.AddScoped<OsEolReleaseRepository>();
     builder.Services.AddScoped<KnownContainerRepository>();
     builder.Services.AddScoped<AlertRuleRepository>();
     builder.Services.AddScoped<AlertStateRepository>();
@@ -233,6 +243,7 @@ try
     builder.Services.AddScoped<CveCheckService>();
     builder.Services.AddScoped<CveCheckRunnerService>();
     builder.Services.AddScoped<CveFindingService>();
+    builder.Services.AddScoped<EolRefreshService>();
     builder.Services.AddScoped<OverviewService>();
     builder.Services.AddScoped<DockerOverviewService>();
     builder.Services.AddScoped<OverviewChartService>();
@@ -244,6 +255,7 @@ try
     builder.Services.AddHostedService<LiveCheckBackgroundService>();
     builder.Services.AddHostedService<CertCheckBackgroundService>();
     builder.Services.AddHostedService<CveCheckBackgroundService>();
+    builder.Services.AddHostedService<EolBackgroundService>();
     builder.Services.AddHostedService<AlertBackgroundService>();
 
     // ---------------------------------------------------------------- pipeline

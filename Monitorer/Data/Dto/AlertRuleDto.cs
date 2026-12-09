@@ -27,6 +27,7 @@ public class AlertRuleDto : AlertRuleDb
         MinCvss = row.MinCvss;
         MinStatus = row.MinStatus;
         IgnoreCleanExit = row.IgnoreCleanExit;
+        IncludeContainers = row.IncludeContainers;
         DelayMinutes = row.DelayMinutes;
         RepeatMinutes = row.RepeatMinutes;
         NotifyRecovery = row.NotifyRecovery;

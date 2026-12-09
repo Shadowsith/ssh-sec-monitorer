@@ -12,10 +12,11 @@ public class AlertRuleDb
     public int? CveCheckId { get; set; }                        // cve_check_id (null = all CVE checks)
     public string? ContainerPattern { get; set; }               // container_pattern (wildcards, null = all)
     public int? ThresholdMinutes { get; set; }                  // threshold_minutes (AgentStale)
-    public int? ThresholdDays { get; set; }                     // threshold_days (CertExpiring: alert at <= N days left)
+    public int? ThresholdDays { get; set; }                     // threshold_days (CertExpiring, OsEndOfLife: alert at <= N days left)
     public string? MinStatus { get; set; }                      // min_status (AgentStatus: Warning | Critical)
     public int? MinCvss { get; set; }                           // min_cvss (CveFound: CVSS >= N, null = any CVE)
     public bool IgnoreCleanExit { get; set; } = true;           // ignore_clean_exit (ContainerDown)
+    public bool IncludeContainers { get; set; }                 // include_containers (OsEndOfLife: also container base images)
     public int DelayMinutes { get; set; }                       // delay_minutes (condition must last this long)
     public int RepeatMinutes { get; set; } = 60;                // repeat_minutes (0 = send once)
     public bool NotifyRecovery { get; set; } = true;            // notify_recovery

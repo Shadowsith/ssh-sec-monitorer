@@ -80,6 +80,9 @@ services:
       Monitoring__KnownContainerIgnore: ${KNOWN_CONTAINER_IGNORE:-}
       # --- optional: CVE checks ---
       Cve__GitHubToken: ${CVE_GITHUB_TOKEN:-}
+      # --- OS end of life (endoflife.date) ---
+      Eol__Enabled: ${EOL_ENABLED:-true}
+      Eol__BaseUrl: ${EOL_BASE_URL:-https://endoflife.date/api/v1}
       Monitoring__LocalAgentRoot: /app/agents
     volumes:
       - dpkeys:/app/keys   # Data Protection keys - losing them makes stored SSH secrets unreadable

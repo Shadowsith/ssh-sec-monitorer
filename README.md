@@ -44,6 +44,12 @@ dotnet run                    # http://localhost:5001, Swagger at /swagger (Deve
 
 The database is created and migrated automatically on startup (FluentMigrator).
 
+Unit tests (no database needed):
+
+```bash
+dotnet test Monitorer.Tests
+```
+
 ## Installing the agent on a VM
 
 1. Copy the `Agent/` folder to the VM, e.g. to `/opt/sshsecmonitorer/agent-src`.
@@ -193,10 +199,19 @@ Monitorer/
   | Live service unreachable | HTTP(S)/WS(S)/MQTT(S) check down |
   | Container stopped / unhealthy | Container not running, restarting, dead, unhealthy (optionally ignore cleanly exited ones) |
   | Container disappeared | A previously seen container is missing |
+  | Operating system end of life | The VM's distribution (optionally also container base images, filtered by name) loses regular support within N days or already has |
 
-  If a VM is unreachable, only the VM alert is sent; if its agent stops reporting, only "Agent stopped reporting". Status and container alerts for that VM are paused meanwhile (no reminders, no all-clear) and resume as soon as current data is available again.
+  If a VM is unreachable, only the VM alert is sent; if its agent stops reporting, only "Agent stopped reporting". Status, container and end-of-life alerts for that VM are paused meanwhile (no reminders, no all-clear) and resume as soon as current data is available again.
 
-  Flow: detected → first mail after the delay → a reminder every *repeat* minutes while the condition persists (0 = once only) → resolved → all-clear. Five default rules are created on first start.
+  Flow: detected → first mail after the delay → a reminder every *repeat* minutes while the condition persists (0 = once only) → resolved → all-clear. Default rules are created on first start (and when an update adds a scenario, e.g. "Betriebssystem ohne Support": VMs only, 90 days, weekly reminder).
+- **OS end of life:** The distribution of each VM and of each container's base image (`os` / `base_image` in monitoring.json) is looked up on
+  [endoflife.date](https://endoflife.date) and shown as a badge next to it on the agent detail and Docker pages (green = supported until …,
+  yellow / red = support ends within `Eol:WarnDays` / `Eol:CriticalDays`, red "EOL" = no more security updates; the tooltip shows extended / paid support).
+  Only distributions that the agents actually report are downloaded (`GET {Eol:BaseUrl}/products/<product>`), checked every 10 minutes for new ones
+  and refreshed every `Eol:RefreshHours`; the data is cached in the database, so a Monitorer without internet access keeps the last known dates.
+  `Eol:Enabled=false` (`EOL_ENABLED`) stops all downloads, `Eol:BaseUrl` (`EOL_BASE_URL`) can point to a mirror with the same v1 API.
+  Supported: Ubuntu, Debian, Raspberry Pi OS, Alpine, RHEL, CentOS / CentOS Stream, Rocky, AlmaLinux, Oracle Linux, Fedora, Amazon Linux,
+  openSUSE Leap, SLES, Linux Mint. Rolling releases (Arch, Manjaro, …) and images without os-release get no badge and never alert.
 
 ## Configurator
 

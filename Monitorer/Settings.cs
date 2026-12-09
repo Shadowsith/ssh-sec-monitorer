@@ -112,6 +112,21 @@ public class CveSettings
     public string GitHubToken { get; set; } = "";
 }
 
+/// <summary>Operating system end of life (section "Eol"): release data from endoflife.date, cached in the database.</summary>
+public class EolSettings
+{
+    /// <summary>false = never contact endoflife.date (already cached data is still shown).</summary>
+    public bool Enabled { get; set; } = true;
+    /// <summary>API base, e.g. an internal mirror. GET {BaseUrl}/products/{product} must return the v1 format.</summary>
+    public string BaseUrl { get; set; } = "https://endoflife.date/api/v1";
+    /// <summary>Re-download a product's release data after this many hours.</summary>
+    public int RefreshHours { get; set; } = 24;
+    /// <summary>Badge turns yellow at or below this many days of support left.</summary>
+    public int WarnDays { get; set; } = 180;
+    /// <summary>Badge turns red at or below this many days of support left.</summary>
+    public int CriticalDays { get; set; } = 30;
+}
+
 /// <summary>ASP.NET Data Protection key ring (section "DataProtection"). Encrypts stored SSH keys and passwords.</summary>
 public class DataProtectionSettings
 {

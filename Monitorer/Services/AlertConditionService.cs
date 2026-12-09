@@ -27,13 +27,15 @@ public class AlertConditionService
     private readonly CveFindingRepository _cveFindings;
     private readonly MonitoringEvaluationService _evaluation;
     private readonly KnownContainerService _known;
+    private readonly EolCatalog _eol;
     private readonly MonitoringSettings _settings;
     private readonly IStringLocalizer _l;
 
     public AlertConditionService(AgentRepository agents, AgentSnapshotRepository snapshots, LiveCheckRepository liveChecks,
-        CertCheckRepository certChecks, CveFindingRepository cveFindings, MonitoringEvaluationService evaluation, KnownContainerService known, IOptions<MonitoringSettings> settings,
-        IStringLocalizer l)
+        CertCheckRepository certChecks, CveFindingRepository cveFindings, MonitoringEvaluationService evaluation, KnownContainerService known, EolCatalog eol,
+        IOptions<MonitoringSettings> settings, IStringLocalizer l)
     {
+        _eol = eol;
         _l = l;
         _settings = settings.Value;
         _agents = agents;
@@ -89,6 +91,7 @@ public class AlertConditionService
             AlertScenarios.ContainerMissing => agents.SelectMany(a => ContainersMissing(rule, a, context)),
             AlertScenarios.CertExpiring => CertsExpiring(rule, context, nowUtc),
             AlertScenarios.CveFound => CvesFound(rule, context),
+            AlertScenarios.OsEndOfLife => agents.SelectMany(a => OsEndOfLife(rule, a, context, nowUtc)),
             _ => Enumerable.Empty<AlertConditionDto>()
         };
     }
@@ -229,6 +232,45 @@ public class AlertConditionService
             : $"{f.Severity} (CVSS {f.Cvss.Value.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture)})";
         var providers = string.Join(", ", CveProviders.Parse(f.Providers).Select(CveProviders.DisplayName));
         return _l["condition.cveLine", f.CveId, f.Title ?? "–", severity, providers, f.Link].Value;
+    }
+
+    private const int DefaultEolDays = 90;
+
+    /// <summary>
+    /// The VM's distribution (and with "include containers" every matching container's base image) whose regular
+    /// support ends within the rule's days or has ended. Distributions without lifecycle data (rolling, unknown,
+    /// not downloaded yet) never alert.
+    /// </summary>
+    private IEnumerable<AlertConditionDto> OsEndOfLife(AlertRuleDb rule, AgentDb agent, AlertContextDto context, DateTime nowUtc)
+    {
+        if (context.Monitoring.GetValueOrDefault(agent.Id) is not { } file)
+            yield break;
+        var threshold = rule.ThresholdDays ?? DefaultEolDays;
+        if (EolMessage(file.Host?.Current?.Os, threshold, nowUtc) is { } hostMessage)
+            yield return Condition($"agent:{agent.Id}/os", agent.Name, hostMessage);
+        if (!rule.IncludeContainers || file.Docker is not { Available: true } docker)
+            yield break;
+        foreach (var c in docker.Containers.Where(c => c.Name.MatchesWildcard(rule.ContainerPattern)))
+        {
+            if (EolMessage(c.BaseImage, threshold, nowUtc) is { } message)
+                yield return Condition($"agent:{agent.Id}/container:{c.Name}/os", $"{agent.Name} / {c.Name}",
+                    _l["condition.eolContainer", c.Image ?? "", message].Value);
+        }
+    }
+
+    private string? EolMessage(OsReleaseDto? os, int threshold, DateTime nowUtc)
+    {
+        if (_eol.Lookup(os) is not { } info)
+            return null;
+        var name = os!.PrettyName ?? $"{info.Release.ProductLabel} {info.Release.Cycle}";
+        var until = info.Release.EolDate.ToBerlinString(_l, "format.date");
+        if (info.IsEol(nowUtc))
+            return info.Release.EolDate is null
+                ? _l["condition.eolReachedNoDate", name].Value
+                : _l["condition.eolReached", name, until].Value;
+        if (info.DaysLeft(nowUtc) is not { } days || days > threshold)
+            return null;
+        return _l["condition.eolSoon", name, days, until, threshold].Value;
     }
 
     private IEnumerable<AlertConditionDto> ContainersDown(AlertRuleDb rule, AgentDb agent, AlertContextDto context)
